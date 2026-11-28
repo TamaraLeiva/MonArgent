@@ -58,6 +58,21 @@ const ResetPasswordPage = () => {
     }
   };
 
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+
+    const newCode = new Array(6).fill('');
+    for (let i = 0; i < pasted.length; i += 1) {
+      newCode[i] = pasted[i];
+    }
+    setCode(newCode);
+
+    const nextIndex = Math.min(pasted.length, 5);
+    inputRefs.current[nextIndex]?.focus();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -120,6 +135,7 @@ const ResetPasswordPage = () => {
               ref={(el) => { inputRefs.current[index] = el; }}
               onChange={(e) => handleChange(e.target, index)}
               onKeyDown={(e) => handleKeyDown(e, index)}
+              onPaste={handlePaste}
               className="w-12 h-14 input-recessed border-none text-center text-xl font-bold text-on-surface rounded-lg outline-none focus:ring-1 focus:ring-primary transition-all"
             />
           ))}
