@@ -52,6 +52,11 @@ export const TransactionProvider = ({ children }) => {
     return response.data;
   }, []);
 
+  const deleteCategory = useCallback(async (id) => {
+    await apiClient.delete(`/categories/${id}`);
+    setCategories((prev) => prev.filter((c) => c.id !== id));
+  }, []);
+
   const createTransaction = useCallback(async (data) => {
     const response = await apiClient.post('/transactions', data);
     setTransactions((prev) => sortTransactionsByDateDesc([response.data, ...prev]));
@@ -82,6 +87,7 @@ export const TransactionProvider = ({ children }) => {
     fetchTransactions,
     fetchCategories,
     createCategory,
+    deleteCategory,
     createTransaction,
     updateTransaction,
     deleteTransaction,

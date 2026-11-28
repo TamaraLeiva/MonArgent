@@ -111,14 +111,22 @@ export default function ProfileMoodFace() {
             <div className="flex items-center gap-3">
               <MoodFaceIcon level={mood.level} size={32} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-100">{mood.statusTitle}</p>
+                <p className="text-sm font-semibold text-slate-100">
+                  {['HEALTHY', 'ON_TRACK', 'NEEDS_ATTENTION'].includes(mood.level)
+                    ? t(`mood.status.${mood.level}.title`)
+                    : mood.statusTitle}
+                </p>
                 <p className="text-xs text-amber-300">{t('mood.scoreLabel', { score: mood.score, max: mood.maxScore })}</p>
               </div>
               <HelpTip title={HELP.mood.title} body={HELP.mood.body} align="right" />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto min-h-0 p-4 space-y-4">
-            <p className="text-sm text-slate-300 leading-relaxed">{mood.statusDescription}</p>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {['HEALTHY', 'ON_TRACK', 'NEEDS_ATTENTION'].includes(mood.level)
+                ? t(`mood.status.${mood.level}.description`)
+                : mood.statusDescription}
+            </p>
 
             <div className="space-y-2">
               <p className="text-xs uppercase tracking-wide text-slate-500">{t('mood.factorDetail')}</p>
@@ -130,7 +138,11 @@ export default function ProfileMoodFace() {
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className={`w-2 h-2 rounded-full shrink-0 ${TIER_DOT[factor.tier]}`} />
-                      <p className="text-sm font-medium truncate">{factor.label}</p>
+                      <p className="text-sm font-medium truncate">
+                        {['INCOME_BALANCE', 'GROUP_EXPENSES', 'GOALS', 'LIMITS'].includes(factor.key)
+                          ? t(`mood.factor.${factor.key}`)
+                          : factor.label}
+                      </p>
                     </div>
                     <p className="text-xs font-semibold shrink-0">
                       {factor.points}/{factor.maxPoints} pts

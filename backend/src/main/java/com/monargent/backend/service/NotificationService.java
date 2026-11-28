@@ -4,14 +4,15 @@ import com.monargent.backend.dto.notification.NotificationResponse;
 import com.monargent.backend.entity.User;
 import com.monargent.backend.enums.NotificationType;
 import java.util.List;
+import java.util.Locale;
 
 public interface NotificationService {
 
-    List<NotificationResponse> findAll();
+    List<NotificationResponse> findAll(Locale locale);
 
     long countUnread();
 
-    NotificationResponse markAsRead(Long id);
+    NotificationResponse markAsRead(Long id, Locale locale);
 
     void markAllAsRead();
 

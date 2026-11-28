@@ -16,6 +16,7 @@ import com.monargent.backend.repository.NotificationRepository;
 import com.monargent.backend.service.CurrentUserService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,7 +51,7 @@ class NotificationServiceImplTest {
         when(notificationRepository.findAllByUserIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(n));
         when(notificationRepository.countByUserIdAndReadFalse(1L)).thenReturn(1L);
 
-        List<NotificationResponse> all = service.findAll();
+        List<NotificationResponse> all = service.findAll(Locale.forLanguageTag("es"));
         assertThat(all).hasSize(1);
         assertThat(all.get(0).getMessage()).isEqualTo("Hola");
         assertThat(service.countUnread()).isEqualTo(1L);
@@ -64,7 +65,7 @@ class NotificationServiceImplTest {
         when(notificationRepository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(n));
         when(notificationRepository.save(n)).thenReturn(n);
 
-        assertThat(service.markAsRead(5L).isRead()).isTrue();
+        assertThat(service.markAsRead(5L, Locale.forLanguageTag("es")).isRead()).isTrue();
         service.delete(5L);
         verify(notificationRepository).delete(n);
     }
@@ -109,7 +110,7 @@ class NotificationServiceImplTest {
     void findOwned_missing_throws() {
         when(currentUserService.getCurrentUserId()).thenReturn(1L);
         when(notificationRepository.findByIdAndUserId(8L, 1L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.markAsRead(8L))
+        assertThatThrownBy(() -> service.markAsRead(8L, Locale.forLanguageTag("es")))
             .isInstanceOf(ResourceNotFoundException.class)
             .hasMessage("Notificación no encontrada");
     }

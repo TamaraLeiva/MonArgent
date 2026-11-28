@@ -26,12 +26,15 @@ import com.monargent.backend.service.CurrentUserService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.support.ReloadableResourceBundleMessageSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class FinancialMoodServiceImplTest {
@@ -54,6 +57,12 @@ class FinancialMoodServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        ReloadableResourceBundleMessageSource messageSource = new ReloadableResourceBundleMessageSource();
+        messageSource.setBasenames("classpath:i18n/messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setFallbackToSystemLocale(false);
+        ReflectionTestUtils.setField(financialMoodService, "messageSource", messageSource);
+
         user = User.builder()
             .id(1L)
             .name("Mon")
@@ -92,7 +101,7 @@ class FinancialMoodServiceImplTest {
                 .build()
         ));
 
-        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
 
         assertThat(response.getScore()).isLessThanOrEqualTo(69);
         assertThat(response.getLevel()).isNotEqualTo(FinancialMoodLevel.HEALTHY);
@@ -120,7 +129,7 @@ class FinancialMoodServiceImplTest {
             exceededLimit(2L, "50", "100")
         ));
 
-        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
 
         assertThat(response.getScore()).isLessThanOrEqualTo(69);
         assertThat(response.getLevel()).isNotEqualTo(FinancialMoodLevel.HEALTHY);
@@ -136,7 +145,7 @@ class FinancialMoodServiceImplTest {
             .thenReturn(BigDecimal.ZERO);
         when(spendingLimitRepository.findAllByUserId(1L)).thenReturn(List.of());
 
-        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
 
         FinancialMoodFactorResponse incomeFactor = response.getFactors().stream()
             .filter(f -> "INCOME_BALANCE".equals(f.getKey()))
@@ -156,7 +165,7 @@ class FinancialMoodServiceImplTest {
             .thenReturn(new BigDecimal("150"));
         when(spendingLimitRepository.findAllByUserId(1L)).thenReturn(List.of());
 
-        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
 
         FinancialMoodFactorResponse incomeFactor = response.getFactors().stream()
             .filter(f -> "INCOME_BALANCE".equals(f.getKey()))
@@ -177,7 +186,7 @@ class FinancialMoodServiceImplTest {
         when(transactionRepository.sumAmountByUserAndMonthAndYearAndType(
             eq(1L), eq(month), eq(year), eq(TransactionType.EXPENSE)))
             .thenReturn(BigDecimal.ZERO);
-        assertThat(financialMoodService.getCurrentMonthMood().getLevel())
+        assertThat(financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es")).getLevel())
             .isEqualTo(FinancialMoodLevel.HEALTHY);
 
         // ON_TRACK: gastos > ingresos → ritmo 0 + dominio topea; 0+25+13+25=63
@@ -187,7 +196,7 @@ class FinancialMoodServiceImplTest {
         when(transactionRepository.sumAmountByUserAndMonthAndYearAndType(
             eq(1L), eq(month), eq(year), eq(TransactionType.EXPENSE)))
             .thenReturn(new BigDecimal("100"));
-        FinancialMoodResponse onTrack = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse onTrack = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
         assertThat(onTrack.getScore()).isBetween(40, 69);
         assertThat(onTrack.getLevel()).isEqualTo(FinancialMoodLevel.ON_TRACK);
 
@@ -211,7 +220,7 @@ class FinancialMoodServiceImplTest {
             exceededLimit(1L, "10", "100"),
             exceededLimit(2L, "10", "100")
         ));
-        FinancialMoodResponse needsAttention = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse needsAttention = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
         assertThat(needsAttention.getScore()).isLessThan(40);
         assertThat(needsAttention.getLevel()).isEqualTo(FinancialMoodLevel.NEEDS_ATTENTION);
     }
@@ -249,7 +258,7 @@ class FinancialMoodServiceImplTest {
             .thenReturn(new BigDecimal("100"));
         when(spendingLimitRepository.findAllByUserId(1L)).thenReturn(List.of());
 
-        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood();
+        FinancialMoodResponse response = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"));
         FinancialMoodFactorResponse groupFactor = response.getFactors().stream()
             .filter(f -> "GROUP_EXPENSES".equals(f.getKey()))
             .findFirst()
@@ -271,7 +280,7 @@ class FinancialMoodServiceImplTest {
             .thenReturn(new BigDecimal("100"));
         when(spendingLimitRepository.findAllByUserId(1L)).thenReturn(List.of());
 
-        FinancialMoodFactorResponse groupFactor = financialMoodService.getCurrentMonthMood()
+        FinancialMoodFactorResponse groupFactor = financialMoodService.getCurrentMonthMood(Locale.forLanguageTag("es"))
             .getFactors().stream()
             .filter(f -> "GROUP_EXPENSES".equals(f.getKey()))
             .findFirst().orElseThrow();

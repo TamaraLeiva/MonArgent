@@ -3,6 +3,7 @@ package com.monargent.backend.controller;
 import com.monargent.backend.dto.notification.NotificationResponse;
 import com.monargent.backend.service.NotificationService;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,8 +22,8 @@ public class NotificationController {
     private final NotificationService notificationService;
 
     @GetMapping
-    public ResponseEntity<List<NotificationResponse>> findAll() {
-        return ResponseEntity.ok(notificationService.findAll());
+    public ResponseEntity<List<NotificationResponse>> findAll(Locale locale) {
+        return ResponseEntity.ok(notificationService.findAll(locale));
     }
 
     @GetMapping("/unread-count")
@@ -31,8 +32,8 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/read")
-    public ResponseEntity<NotificationResponse> markAsRead(@PathVariable Long id) {
-        return ResponseEntity.ok(notificationService.markAsRead(id));
+    public ResponseEntity<NotificationResponse> markAsRead(@PathVariable Long id, Locale locale) {
+        return ResponseEntity.ok(notificationService.markAsRead(id, locale));
     }
 
     @PatchMapping("/read-all")

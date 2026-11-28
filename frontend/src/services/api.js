@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getApiBaseUrl, resolveApiBaseUrl, usesNgrok } from './apiConfig';
 import { saveAuthReturn } from '../utils/authRedirect';
+import { getLanguage } from '../utils/preferencesStore';
 
 const apiClient = axios.create({
   baseURL: '/api/v1',
@@ -22,6 +23,8 @@ apiClient.interceptors.request.use(
     if (usesNgrok(config.baseURL)) {
       config.headers['ngrok-skip-browser-warning'] = 'true';
     }
+
+    config.headers['Accept-Language'] = getLanguage() || 'es';
 
     const token = localStorage.getItem('jwt_token');
     if (token) {

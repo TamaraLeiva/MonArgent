@@ -58,6 +58,7 @@ const TransactionsPage = () => {
     fetchTransactions,
     fetchCategories,
     createCategory,
+    deleteCategory,
     createTransaction,
     updateTransaction,
     deleteTransaction,
@@ -76,6 +77,8 @@ const TransactionsPage = () => {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryType, setNewCategoryType] = useState('EXPENSE');
+  const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+  const [categoryError, setCategoryError] = useState('');
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
   useEffect(() => {
@@ -111,6 +114,7 @@ const TransactionsPage = () => {
 
   const handleCreateCategory = async () => {
     if (!newCategoryName.trim()) return;
+    setCategoryError('');
     try {
       const created = await createCategory({ name: newCategoryName.trim(), type: newCategoryType });
       setNewCategoryName('');
@@ -123,7 +127,23 @@ const TransactionsPage = () => {
         }));
       }
     } catch (err) {
-      setError(err.response?.data?.message || t('tx.createCatError'));
+      setCategoryError(err.response?.data?.message || t('tx.createCatError'));
+    }
+  };
+
+  const handleDeleteCategory = async (categoryId) => {
+    setCategoryError('');
+    setDeletingCategoryId(categoryId);
+    try {
+      await deleteCategory(categoryId);
+      if (String(filterCategoryId) === String(categoryId)) setFilterCategoryId('');
+      if (String(formData.categoryId) === String(categoryId)) {
+        setFormData((prev) => ({ ...prev, categoryId: '' }));
+      }
+    } catch (err) {
+      setCategoryError(err.response?.data?.message || t('tx.deleteCatError'));
+    } finally {
+      setDeletingCategoryId(null);
     }
   };
 
@@ -292,7 +312,7 @@ const TransactionsPage = () => {
             </select>
             {!isReadOnlyList && !lockedType && (
               <button
-                onClick={() => { setNewCategoryType(effectiveFilterType || 'EXPENSE'); setShowCategoryModal(true); }}
+                onClick={() => { setCategoryError(''); setNewCategoryType(effectiveFilterType || 'EXPENSE'); setShowCategoryModal(true); }}
                 title={t('transactions.addCategory')}
                 className="px-3 h-10 bg-amber-500 text-slate-900 rounded-lg hover:opacity-90 shrink-0"
               >
@@ -377,8 +397,36 @@ const TransactionsPage = () => {
                   </select>
                 </ModalField>
               )}
-              <ModalActions onCancel={() => setShowCategoryModal(false)} submitLabel={t('common.save')} />
+              {categoryError && (
+                <p className="text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                  {categoryError}
+                </p>
+              )}
+              <ModalActions onCancel={() => { setCategoryError(''); setShowCategoryModal(false); }} submitLabel={t('common.save')} />
             </form>
+
+            <div className="mt-5 border-t border-[#284567] pt-4">
+              <p className="text-xs uppercase tracking-wide text-slate-400 mb-3">{t('tx.existingCategories')}</p>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {getCategoriesForType(effectiveFilterType || newCategoryType).map((category) => (
+                  <div key={category.id} className="flex items-center justify-between gap-3 rounded-lg bg-[#0b2034] border border-[#284567] px-3 py-2">
+                    <span className="text-sm text-slate-200 truncate">{category.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(category.id)}
+                      disabled={deletingCategoryId === category.id}
+                      className="text-slate-500 hover:text-slate-300 disabled:opacity-40 shrink-0 transition-colors"
+                      title={t('common.delete')}
+                    >
+                      {deletingCategoryId === category.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                    </button>
+                  </div>
+                ))}
+                {getCategoriesForType(effectiveFilterType || newCategoryType).length === 0 && (
+                  <p className="text-sm text-slate-500">{t('tx.noCategories')}</p>
+                )}
+              </div>
+            </div>
           </AppModal>
         )}
 
@@ -522,6 +570,7 @@ const TransactionsPage = () => {
                     <button
                       type="button"
                       onClick={() => {
+                        setCategoryError('');
                         setNewCategoryType(formData.type || lockedType);
                         setShowCategoryModal(true);
                       }}

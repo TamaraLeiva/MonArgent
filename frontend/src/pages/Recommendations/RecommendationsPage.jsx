@@ -23,14 +23,6 @@ const typeBorder = {
   GENERAL: 'border-l-sky-500',
 };
 
-const recommendationTypeLabels = {
-  SPENDING: 'Gastos',
-  SAVINGS: 'Ahorro',
-  GOAL: 'Objetivo',
-  ALERT: 'Alerta',
-  GENERAL: 'General',
-};
-
 function formatMoneyInText(text) {
   if (!text || typeof text !== 'string') return text;
   return text.replace(/\$\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/g, (_, num) => {
@@ -41,16 +33,24 @@ function formatMoneyInText(text) {
   });
 }
 
-const limitThresholdLabel = (pct) => {
-  if (pct >= 100) return { text: '100% — superaste el límite', className: 'text-red-300' };
-  if (pct >= 75) return { text: '75% del límite usado', className: 'text-orange-300' };
-  if (pct >= 50) return { text: '50% del límite usado', className: 'text-amber-300' };
-  return null;
-};
-
 const RecommendationsPage = () => {
   const { t, language } = usePreferences();
   const now = new Date();
+
+  const recommendationTypeLabel = (type) => t({
+    SPENDING: 'recommendations.type.spending',
+    SAVINGS: 'recommendations.type.savings',
+    GOAL: 'recommendations.type.goal',
+    ALERT: 'recommendations.type.alert',
+    GENERAL: 'recommendations.type.general',
+  }[type] || 'recommendations.type.general');
+
+  const limitThresholdLabel = (pct) => {
+    if (pct >= 100) return { text: t('recommendations.threshold.exceeded'), className: 'text-red-300' };
+    if (pct >= 75) return { text: t('recommendations.threshold.75'), className: 'text-orange-300' };
+    if (pct >= 50) return { text: t('recommendations.threshold.50'), className: 'text-amber-300' };
+    return null;
+  };
   const [recommendations, setRecommendations] = useState([]);
   const [limits, setLimits] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -302,7 +302,7 @@ const RecommendationsPage = () => {
                     className={`rounded-2xl border-l-4 ${typeBorder[rec.type] || typeBorder.GENERAL} border border-[#2a4a70] bg-[#102744] px-4 py-4 shadow-[0_0_0_1px_rgba(232,185,35,0.08)]`}
                   >
                     <p className="text-xs uppercase tracking-wide text-[#E8B923] mb-1">
-                      {recommendationTypeLabels[rec.type] || recommendationTypeLabels.GENERAL}
+                      {recommendationTypeLabel(rec.type)}
                     </p>
                     <p className="text-sm text-slate-200 leading-relaxed">{formatMoneyInText(rec.message)}</p>
                     {rec.estimatedImpact != null && (

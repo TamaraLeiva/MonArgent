@@ -32,9 +32,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,9 +80,11 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
   private final SpendingLimitRepository spendingLimitRepository;
   private final SavingGoalRepository savingGoalRepository;
   private final TransactionRepository transactionRepository;
+  private final MessageSource messageSource;
 
   @Override
-  public FinancialMoodResponse getCurrentMonthMood() {
+  public FinancialMoodResponse getCurrentMonthMood(Locale locale) {
+    Locale loc = locale != null ? locale : Locale.forLanguageTag("es");
     User user = currentUserService.getCurrentUser();
     Long userId = user.getId();
     LocalDate today = LocalDate.now();
@@ -97,10 +101,10 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
     long limitsExceeded = countExceededLimits(userId, month, year);
 
     List<FinancialMoodFactorResponse> factors = new ArrayList<>();
-    factors.add(scoreIncomeBalance(income, expenses, today));
-    factors.add(scoreGroupExpenses(userId, memberKey));
-    factors.add(scoreGoals(userId));
-    factors.add(scoreLimits(userId, month, year, limitsExceeded));
+    factors.add(scoreIncomeBalance(income, expenses, today, loc));
+    factors.add(scoreGroupExpenses(userId, memberKey, loc));
+    factors.add(scoreGoals(userId, loc));
+    factors.add(scoreLimits(userId, month, year, limitsExceeded, loc));
 
     int rawScore = factors.stream().mapToInt(FinancialMoodFactorResponse::getPoints).sum();
     int score = applyDomainRules(rawScore, balance, limitsExceeded);
@@ -110,8 +114,8 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
         .level(level)
         .score(score)
         .maxScore(100)
-        .statusTitle(resolveStatusTitle(level))
-        .statusDescription(resolveStatusDescription(level))
+        .statusTitle(msg("mood.status." + level.name() + ".title", loc))
+        .statusDescription(msg("mood.status." + level.name() + ".description", loc))
         .factors(factors)
         .month(month)
         .year(year)
@@ -124,7 +128,8 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
    * Gastar más de lo que entró suma 0: no tiene sentido de dónde sale esa plata.
    */
   private FinancialMoodFactorResponse scoreIncomeBalance(
-      BigDecimal income, BigDecimal expenses, LocalDate today) {
+      BigDecimal income, BigDecimal expenses, LocalDate today, Locale loc) {
+    String label = msg("mood.factor.INCOME_BALANCE.label", loc);
     int points;
     String detail;
     FinancialMoodFactorTier tier;
@@ -133,34 +138,34 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
       if (expenses.compareTo(BigDecimal.ZERO) > 0) {
         points = 0;
         tier = FinancialMoodFactorTier.LOW;
-        detail = "Registraste gastos sin ingresos este mes. ¿Con qué plata los cubrís?";
+        detail = msg("mood.factor.INCOME_BALANCE.noIncomeWithExpenses", loc);
       } else {
         points = 13;
         tier = FinancialMoodFactorTier.MEDIUM;
-        detail = "Todavía no hay movimientos registrados este mes.";
+        detail = msg("mood.factor.INCOME_BALANCE.noMovements", loc);
       }
-      return factor("INCOME_BALANCE", "Ritmo de gasto", WEIGHT_INCOME_BALANCE, points, tier, detail);
+      return factor("INCOME_BALANCE", label, WEIGHT_INCOME_BALANCE, points, tier, detail);
     }
 
     if (expenses.compareTo(income) > 0) {
       return factor(
           "INCOME_BALANCE",
-          "Ritmo de gasto",
+          label,
           WEIGHT_INCOME_BALANCE,
           0,
           FinancialMoodFactorTier.LOW,
-          "Este mes gastaste más de lo que entró. Eso no cierra: ¿de dónde sale esa plata?"
+          msg("mood.factor.INCOME_BALANCE.overIncome", loc)
       );
     }
 
     if (expenses.compareTo(BigDecimal.ZERO) <= 0) {
       return factor(
           "INCOME_BALANCE",
-          "Ritmo de gasto",
+          label,
           WEIGHT_INCOME_BALANCE,
           25,
           FinancialMoodFactorTier.GOOD,
-          "Tenés ingresos este mes y todavía no registraste gastos."
+          msg("mood.factor.INCOME_BALANCE.noExpenses", loc)
       );
     }
 
@@ -182,29 +187,26 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
     if (spendPctBd.compareTo(rushedThreshold) >= 0) {
       points = 0;
       tier = FinancialMoodFactorTier.LOW;
-      detail = "Gastaste el " + spendPct + "% de tus ingresos y te queda el " + remainingPct
-          + "%. A esta altura del mes vas muy acelerado.";
+      detail = msg("mood.factor.INCOME_BALANCE.rushed", loc, spendPct, remainingPct);
     } else if (spendPctBd.compareTo(linearExpectedSpendPct) > 0) {
       points = 9;
       tier = FinancialMoodFactorTier.MEDIUM;
-      detail = "Gastaste el " + spendPct + "% de tus ingresos (te queda el " + remainingPct
-          + "%). Vas un poco adelantado para esta altura del mes.";
+      detail = msg("mood.factor.INCOME_BALANCE.ahead", loc, spendPct, remainingPct);
     } else if (spendPctBd.compareTo(linearExpectedSpendPct.multiply(new BigDecimal("0.70"))) <= 0) {
       points = 25;
       tier = FinancialMoodFactorTier.GOOD;
-      detail = "Gastaste el " + spendPct + "% de tus ingresos y te queda el " + remainingPct
-          + "%. Vas a buen ritmo de ahorro para esta altura del mes.";
+      detail = msg("mood.factor.INCOME_BALANCE.goodPace", loc, spendPct, remainingPct);
     } else {
       points = 19;
       tier = FinancialMoodFactorTier.GOOD;
-      detail = "Gastaste el " + spendPct + "% de tus ingresos y te queda el " + remainingPct
-          + "%. El ritmo va bien.";
+      detail = msg("mood.factor.INCOME_BALANCE.okPace", loc, spendPct, remainingPct);
     }
 
-    return factor("INCOME_BALANCE", "Ritmo de gasto", WEIGHT_INCOME_BALANCE, points, tier, detail);
+    return factor("INCOME_BALANCE", label, WEIGHT_INCOME_BALANCE, points, tier, detail);
   }
 
-  private FinancialMoodFactorResponse scoreGroupExpenses(Long userId, String memberKey) {
+  private FinancialMoodFactorResponse scoreGroupExpenses(Long userId, String memberKey, Locale loc) {
+    String label = msg("mood.factor.GROUP_EXPENSES.label", loc);
     BigDecimal owedByMe = BigDecimal.ZERO;
     boolean owedToMe = false;
 
@@ -235,22 +237,23 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
       points = 25;
       tier = FinancialMoodFactorTier.GOOD;
       detail = owedToMe
-          ? "No debés en grupos y tenés pagos pendientes a tu favor."
-          : "No tenés deudas pendientes en gastos grupales.";
+          ? msg("mood.factor.GROUP_EXPENSES.noDebtOwedToYou", loc)
+          : msg("mood.factor.GROUP_EXPENSES.noDebt", loc);
     } else if (owedByMe.compareTo(GROUP_DEBT_LOW_THRESHOLD) < 0) {
       points = 13;
       tier = FinancialMoodFactorTier.MEDIUM;
-      detail = "Debés " + formatMoney(owedByMe) + " en liquidaciones de grupos (monto bajo).";
+      detail = msg("mood.factor.GROUP_EXPENSES.lowDebt", loc, formatMoney(owedByMe));
     } else {
       points = 0;
       tier = FinancialMoodFactorTier.LOW;
-      detail = "Debés " + formatMoney(owedByMe) + " en liquidaciones de grupos (monto considerable).";
+      detail = msg("mood.factor.GROUP_EXPENSES.highDebt", loc, formatMoney(owedByMe));
     }
 
-    return factor("GROUP_EXPENSES", "Gastos grupales", WEIGHT_GROUP_EXPENSES, points, tier, detail);
+    return factor("GROUP_EXPENSES", label, WEIGHT_GROUP_EXPENSES, points, tier, detail);
   }
 
-  private FinancialMoodFactorResponse scoreGoals(Long userId) {
+  private FinancialMoodFactorResponse scoreGoals(Long userId, Locale loc) {
+    String label = msg("mood.factor.GOALS.label", loc);
     List<SavingGoal> activeGoals = savingGoalRepository.findAllByUserId(userId).stream()
         .filter(goal -> goal.getStatus() == SavingGoalStatus.ACTIVE)
         .filter(goal -> goal.getTargetAmount().compareTo(BigDecimal.ZERO) > 0)
@@ -259,11 +262,11 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
     if (activeGoals.isEmpty()) {
       return factor(
           "GOALS",
-          "Objetivos financieros",
+          label,
           WEIGHT_GOALS,
           13,
           FinancialMoodFactorTier.MEDIUM,
-          "No tenés objetivos de ahorro activos."
+          msg("mood.factor.GOALS.noGoals", loc)
       );
     }
 
@@ -291,8 +294,8 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
       tier = FinancialMoodFactorTier.LOW;
     }
 
-    String detail = "Progreso promedio de tus objetivos: " + avgProgress + "%.";
-    return factor("GOALS", "Objetivos financieros", WEIGHT_GOALS, points, tier, detail);
+    String detail = msg("mood.factor.GOALS.progress", loc, avgProgress);
+    return factor("GOALS", label, WEIGHT_GOALS, points, tier, detail);
   }
 
   private long countExceededLimits(Long userId, int month, int year) {
@@ -302,7 +305,8 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
         .count();
   }
 
-  private FinancialMoodFactorResponse scoreLimits(Long userId, int month, int year, long exceeded) {
+  private FinancialMoodFactorResponse scoreLimits(Long userId, int month, int year, long exceeded, Locale loc) {
+    String label = msg("mood.factor.LIMITS.label", loc);
     List<SpendingLimit> monthLimits = spendingLimitRepository.findAllByUserId(userId).stream()
         .filter(limit -> limit.getMonth().equals(month) && limit.getYear().equals(year))
         .toList();
@@ -310,11 +314,11 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
     if (monthLimits.isEmpty()) {
       return factor(
           "LIMITS",
-          "Límites de gasto",
+          label,
           WEIGHT_LIMITS,
           25,
           FinancialMoodFactorTier.GOOD,
-          "No configuraste límites de gasto este mes."
+          msg("mood.factor.LIMITS.noLimits", loc)
       );
     }
 
@@ -325,18 +329,18 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
     if (exceeded == 0) {
       points = 25;
       tier = FinancialMoodFactorTier.GOOD;
-      detail = "Ningún límite de gasto fue superado este mes.";
+      detail = msg("mood.factor.LIMITS.none", loc);
     } else if (exceeded == 1) {
       points = 13;
       tier = FinancialMoodFactorTier.MEDIUM;
-      detail = "Superaste 1 límite de gasto este mes.";
+      detail = msg("mood.factor.LIMITS.one", loc);
     } else {
       points = 0;
       tier = FinancialMoodFactorTier.LOW;
-      detail = "Superaste " + exceeded + " límites de gasto este mes.";
+      detail = msg("mood.factor.LIMITS.many", loc, exceeded);
     }
 
-    return factor("LIMITS", "Límites de gasto", WEIGHT_LIMITS, points, tier, detail);
+    return factor("LIMITS", label, WEIGHT_LIMITS, points, tier, detail);
   }
 
   /**
@@ -382,30 +386,6 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
     return FinancialMoodLevel.NEEDS_ATTENTION;
   }
 
-  private String resolveStatusTitle(FinancialMoodLevel level) {
-    return switch (level) {
-      case HEALTHY -> "Salud financiera";
-      case ON_TRACK -> "En camino";
-      case NEEDS_ATTENTION -> "Necesita atención";
-    };
-  }
-
-  private String resolveStatusDescription(FinancialMoodLevel level) {
-    return switch (level) {
-      case HEALTHY ->
-          "¡Vas por buen camino! Mantenés un buen equilibrio entre ingresos y gastos, "
-              + "respetás tus límites, avanzás en tus objetivos y tu situación en los gastos "
-              + "grupales es favorable o estable.";
-      case ON_TRACK ->
-          "Tus finanzas están relativamente equilibradas, aunque todavía hay aspectos por mejorar. "
-              + "Reducir gastos innecesarios, controlar los límites y avanzar en tus objetivos "
-              + "te ayudará a mejorar tu salud financiera.";
-      case NEEDS_ATTENTION ->
-          "Tu situación financiera requiere atención. Es posible que estés gastando más de lo "
-              + "que ingresás, tengás deudas pendientes, hayas superado varios límites de gasto "
-              + "o estés avanzando poco en tus objetivos financieros.";
-    };
-  }
 
   private boolean isLimitExceeded(SpendingLimit limit) {
     if (limit.getAmountLimit().compareTo(BigDecimal.ZERO) <= 0) {
@@ -481,6 +461,10 @@ public class FinancialMoodServiceImpl implements FinancialMoodService {
 
   private String settlementKey(String from, String to) {
     return from + "->" + to;
+  }
+
+  private String msg(String key, Locale locale, Object... args) {
+    return messageSource.getMessage(key, args, locale);
   }
 
   private BigDecimal nullSafe(BigDecimal value) {
