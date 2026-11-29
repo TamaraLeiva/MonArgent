@@ -15,16 +15,25 @@ const RegisterPage = () => {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState(params.get('email') || '');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const canSubmit = termsAccepted && privacyAccepted && !isSubmitting;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    setIsSubmitting(true);
 
+    if (!termsAccepted || !privacyAccepted) {
+      setErrorMsg(t('auth.mustAcceptLegal'));
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      await register({ name, email });
+      await register({ name, email, termsAccepted, privacyAccepted });
     } catch (error) {
       const message = error.response?.data?.message || t('auth.registerError');
       setErrorMsg(message);
@@ -39,18 +48,6 @@ const RegisterPage = () => {
       backLabel={t('auth.backToLogin')}
       title={t('auth.registerTitle')}
       subtitle={t('auth.registerSubtitle')}
-      footer={(
-        <p>
-          {t('auth.registerFooterTerms')}{' '}
-          <Link to="/terminos" className="text-slate-300 hover:text-white underline underline-offset-2 transition-colors">
-            {t('auth.termsLink')}
-          </Link>
-          {' '}{t('auth.and')}{' '}
-          <Link to="/privacidad" className="text-slate-300 hover:text-white underline underline-offset-2 transition-colors">
-            {t('auth.privacyAndSecurity')}
-          </Link>
-        </p>
-      )}
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
@@ -77,6 +74,40 @@ const RegisterPage = () => {
           />
         </div>
 
+        <div className="space-y-3 rounded-xl border border-[#243a5c] bg-[#0a1525]/60 px-4 py-3">
+          <label className="flex items-start gap-3 text-sm text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={termsAccepted}
+              onChange={(e) => setTermsAccepted(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-[#243a5c] bg-[#0a1525] text-amber-400 focus:ring-amber-400/40"
+              required
+            />
+            <span>
+              {t('auth.acceptTerms')}{' '}
+              <Link to="/terminos" target="_blank" rel="noreferrer" className="text-amber-400 hover:text-amber-300 underline underline-offset-2">
+                {t('auth.termsLink')}
+              </Link>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 text-sm text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={privacyAccepted}
+              onChange={(e) => setPrivacyAccepted(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-[#243a5c] bg-[#0a1525] text-amber-400 focus:ring-amber-400/40"
+              required
+            />
+            <span>
+              {t('auth.acceptPrivacy')}{' '}
+              <Link to="/privacidad" target="_blank" rel="noreferrer" className="text-amber-400 hover:text-amber-300 underline underline-offset-2">
+                {t('auth.privacyAndSecurity')}
+              </Link>
+            </span>
+          </label>
+        </div>
+
         {errorMsg && (
           <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/25 px-4 py-3 rounded-xl">
             {errorMsg}
@@ -85,8 +116,8 @@ const RegisterPage = () => {
 
         <button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full bg-gradient-to-r from-amber-400 to-[#E8B923] text-slate-900 font-semibold py-3.5 rounded-xl shadow-[0_4px_24px_rgba(232,185,35,0.25)] hover:brightness-110 active:scale-[0.99] transition-all flex justify-center items-center gap-2 disabled:opacity-60"
+          disabled={!canSubmit}
+          className="w-full bg-gradient-to-r from-amber-400 to-[#E8B923] text-slate-900 font-semibold py-3.5 rounded-xl shadow-[0_4px_24px_rgba(232,185,35,0.25)] hover:brightness-110 active:scale-[0.99] transition-all flex justify-center items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isSubmitting ? <Loader2 className="animate-spin" size={18} /> : t('auth.sendCode')}
         </button>

@@ -75,11 +75,18 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.rate-limit.account.auth.window-seconds:900}")
     private int accountAuthWindowSeconds;
 
+    private static final String CURRENT_TERMS_VERSION = "1.0";
+    private static final String CURRENT_PRIVACY_VERSION = "1.0";
+
     @Override
     public AuthResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.getEmail());
         checkAccountRateLimit("register", email);
         String name = request.getName() == null ? "" : request.getName().trim();
+
+        if (!Boolean.TRUE.equals(request.getTermsAccepted()) || !Boolean.TRUE.equals(request.getPrivacyAccepted())) {
+            throw new InvalidRequestException("Debés aceptar los Términos y Condiciones y la Política de Privacidad para registrarte.");
+        }
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateEmailException("El correo ya está registrado");
@@ -99,6 +106,7 @@ public class AuthServiceImpl implements AuthService {
         authEmailService.sendAuthCodeEmail(email, code, AuthEmailType.REGISTRATION, verificationExpirationMinutes);
 
         NameParts parts = splitFullName(name);
+        LocalDateTime acceptedAt = LocalDateTime.now();
 
         VerificationCode verificationCode = VerificationCode.builder()
                 .email(email)
@@ -107,6 +115,10 @@ public class AuthServiceImpl implements AuthService {
                 .purpose(VerificationPurpose.REGISTRATION)
                 .name(parts.firstName())
                 .lastname(parts.lastName())
+                .termsAcceptedAt(acceptedAt)
+                .privacyAcceptedAt(acceptedAt)
+                .termsVersion(CURRENT_TERMS_VERSION)
+                .privacyVersion(CURRENT_PRIVACY_VERSION)
                 .createdAt(LocalDateTime.now())
                 .expiration(LocalDateTime.now().plusMinutes(verificationExpirationMinutes))
                 .build();
@@ -166,6 +178,10 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidRequestException("Las contraseñas no coinciden");
         }
 
+        if (v.getTermsAcceptedAt() == null || v.getPrivacyAcceptedAt() == null) {
+            throw new InvalidRequestException("Debés aceptar los Términos y Condiciones y la Política de Privacidad para completar el registro.");
+        }
+
         NameParts parts = splitFullName(
             (v.getName() == null || v.getName().isBlank()) ? "Usuario" : v.getName()
         );
@@ -176,6 +192,10 @@ public class AuthServiceImpl implements AuthService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .verified(true)
+                .termsAcceptedAt(v.getTermsAcceptedAt())
+                .privacyAcceptedAt(v.getPrivacyAcceptedAt())
+                .termsVersion(v.getTermsVersion() != null ? v.getTermsVersion() : CURRENT_TERMS_VERSION)
+                .privacyVersion(v.getPrivacyVersion() != null ? v.getPrivacyVersion() : CURRENT_PRIVACY_VERSION)
                 .build();
 
         userRepository.save(user);
@@ -295,6 +315,10 @@ public class AuthServiceImpl implements AuthService {
                 .purpose(VerificationPurpose.REGISTRATION)
                 .name(pending.getName())
                 .lastname(pending.getLastname())
+                .termsAcceptedAt(pending.getTermsAcceptedAt())
+                .privacyAcceptedAt(pending.getPrivacyAcceptedAt())
+                .termsVersion(pending.getTermsVersion())
+                .privacyVersion(pending.getPrivacyVersion())
                 .createdAt(LocalDateTime.now())
                 .expiration(LocalDateTime.now().plusMinutes(verificationExpirationMinutes))
                 .build();

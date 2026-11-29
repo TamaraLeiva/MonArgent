@@ -67,6 +67,18 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private boolean verified;
 
+    @Column(name = "terms_accepted_at")
+    private LocalDateTime termsAcceptedAt;
+
+    @Column(name = "privacy_accepted_at")
+    private LocalDateTime privacyAcceptedAt;
+
+    @Column(name = "terms_version", length = 20)
+    private String termsVersion;
+
+    @Column(name = "privacy_version", length = 20)
+    private String privacyVersion;
+
     @Column(name = "mp_alias", length = 50)
     private String mpAlias;
 
