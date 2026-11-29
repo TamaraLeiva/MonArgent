@@ -1,59 +1,87 @@
 # MonArgent — Trabajo Final Integrador
 
 **Tecnicatura Universitaria en Programación (UTN FRC)**  
-**Integrante:** 412349 — Leiva Tamara Soledad  
+**Integrante:** Tamara Soledad Leiva (Legajo 412349)  
 **Metodología:** Scrum (7 sprints) · Seguimiento en Jira
 
----
+## Descripción
 
-## Qué es
+MonArgent es una aplicación web progresiva (PWA) de finanzas personales. Permite registrar ingresos y gastos, organizar categorías, definir objetivos de ahorro, controlar límites, gestionar gastos grupales y visualizar información financiera de forma clara.
 
-PWA de finanzas personales: ingresos/gastos, objetivos de ahorro, límites, calendario, escaneo de tickets, recomendaciones con IA y **gastos grupales** (liquidación + alias de Mercado Pago).
+El proyecto fue desarrollado como Trabajo Final Integrador, con foco en arquitectura full stack, seguridad básica, experiencia de usuario y documentación técnica.
 
-Mensajes visibles al usuario: en **español**.
+## Funcionalidades principales
 
----
+- **Autenticación:** registro con aceptación obligatoria de Términos y Condiciones y Política de Privacidad, verificación por email y recuperación de contraseña.
+- **Gestión financiera:** ingresos, gastos, categorías, gastos fijos, límites, objetivos de ahorro y calendario.
+- **Importación inteligente:** escaneo/importación de tickets con OCR.Space y extracción asistida por Gemini.
+- **Recomendaciones:** sugerencias orientativas generadas a partir de la información financiera del usuario.
+- **Grupos:** gastos compartidos, liquidaciones, alias de Mercado Pago y comprobantes.
+- **PWA:** experiencia instalable y adaptable a dispositivos móviles.
+- **Legal:** páginas de [Términos y Condiciones](/terminos) y [Política de Privacidad](/privacidad) dentro de la aplicación.
 
-## Arranque rápido (local)
+## Stack tecnológico
 
-| Necesitás | Versión |
-|-----------|---------|
-| Java | 21+ |
-| Node.js | 22.x |
-| MySQL | 8+ |
+| Capa | Tecnologías |
+|------|-------------|
+| Frontend | React 18, Vite, Tailwind CSS, React Router, Axios, PWA |
+| Backend | Java 21, Spring Boot, Spring Security, JWT, JPA/Hibernate |
+| Base de datos | MySQL 8 |
+| Integraciones | Google Gemini, OCR.Space, Brevo (email transaccional) |
+| Infraestructura / despliegue | Vercel (frontend), Render (backend), Enzonic (MySQL gestionado) |
+| Herramientas | Maven, Git, Jira |
+
+## Arquitectura
+
+El backend sigue una arquitectura en capas:
+
+```text
+Controller → Service → Repository → Entity
+                ↕
+             Mapper ↔ DTO
+```
+
+## Estructura del repositorio
+
+```text
+TFI-MonArget/
+├── backend/    # API REST Spring Boot
+├── frontend/   # Aplicación React + PWA
+├── docs/       # Documentación académica, legal y técnica
+├── scripts/    # Scripts auxiliares
+└── README.md
+```
+
+## Ejecución local
+
+### Requisitos
+
+- Java 21+
+- Node.js 22.x
+- MySQL 8+
+
+### 1. Base de datos
+
+Crear la base de datos:
 
 ```sql
 CREATE DATABASE monargent CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-**1. Variables** — copiá `backend/.env.example` → `backend/.env` y completá:
+### 2. Backend
 
-```env
-DB_USERNAME=root
-DB_PASSWORD=tu_password
-# Generá uno con: openssl rand -base64 64 (mínimo 32 bytes al decodificar)
-JWT_SECRET=pega_aqui_la_salida_de_openssl_rand_base64_64
-MAIL_USERNAME=tu-email@gmail.com
-MAIL_PASSWORD=contraseña-de-app-de-gmail
-OCR_API_KEY=your_ocr_space_api_key
-# Gemini: opcional; si no se configura, las funciones IA quedan deshabilitadas de forma controlada
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-> Si el `JWT_SECRET` estuvo alguna vez en el repo o en un log, rotalo: los tokens viejos dejan de valer y todos vuelven a iniciar sesión.
-
-> Gmail: usá una [contraseña de aplicación](https://myaccount.google.com/apppasswords).
-
-**2. Backend**
+1. Copiar `backend/.env.example` a `backend/.env`.
+2. Completar las variables necesarias (base de datos, JWT, correo y claves de integraciones).
+3. Ejecutar:
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-→ API: http://localhost:8080/api/v1 · Health: http://localhost:8080/api/v1/health
+API local: `http://localhost:8080/api/v1`
 
-**3. Frontend** (otra terminal)
+### 3. Frontend
 
 ```powershell
 cd frontend
@@ -61,182 +89,34 @@ npm install
 npm run dev
 ```
 
-→ App: http://localhost:5173  
-En local, Vite hace **proxy** de `/api/v1` al backend (no hace falta ngrok).
+Aplicación local: `http://localhost:5173`
 
-### Usuario demo (opcional)
+> En desarrollo, Vite proxya `/api/v1` al backend local.
 
-Por defecto **no** se crea solo (`app.seed-test-user=false`).
+## Despliegue
 
-Para demos, en `backend/.env` o en `application.properties`:
+El proyecto contempla una arquitectura de despliegue separada por capas:
 
-```properties
-app.seed-test-user=true
-```
+- **Frontend:** Vercel.
+- **Backend:** Render (servicio web Dockerizado).
+- **Base de datos:** Enzonic (MySQL gestionado).
+- **Email transaccional:** Brevo.
 
-| Email | Contraseña |
-|-------|------------|
-| `monargent@example.com` | `MonArgent1` |
+## Documentación
 
-También podés registrarte desde la app (hace falta el mail configurado).
-
----
-
-## Estructura del repo
-
-```
-TFI-MonArget/
-├── backend/          # API Spring Boot (Java 21)
-├── frontend/         # React + Vite + PWA
-├── scripts/          # ngrok, stack Vercel+PC, SQL de ayuda
-├── docs/             # Documentación académica / de proceso
-├── pom.xml           # Maven multi-módulo (incluye backend)
-└── README.md
-```
-
-| Carpeta | Para qué |
-|---------|----------|
-| `backend/` | Código y tests de la API |
-| `frontend/` | UI, PWA, deploy a Vercel |
-| `scripts/` | Levantar demo celular (`start-vercel-pc-stack.ps1`, ngrok, SQL) |
-| `docs/` | Uso de IA, kickoff, notas de diseño |
-| `.vscode/` | Config del IDE (se puede versionar) |
-
-### Documentación en `docs/`
-
-| Archivo | Contenido |
-|---------|-----------|
-| `docs/uso-de-ia.md` | Registro de uso de IA por sprint (evaluación) |
+| Documento | Descripción |
+|-----------|-------------|
+| `docs/uso-de-ia.md` | Registro de uso de IA durante el desarrollo |
 | `docs/PROJECT-KICKOFF-2026.pdf` | Kickoff del proyecto |
-| `docs/superpowers/specs/` | Notas de diseño (tips de ayuda) |
-| `backend/.env.example` | Variables del backend |
-| `frontend/.env.example` | `VITE_API_URL` |
-| `frontend/.env.production.example` | Plantilla Vercel |
+| `docs/legal/terminos-y-condiciones.md` | Borrador de Términos y Condiciones |
+| `docs/legal/politica-de-privacidad.md` | Borrador de Política de Privacidad |
 
----
+## Estado del proyecto
 
-## Stack
-
-| Capa | Tecnología |
-|------|------------|
-| Backend | Java 21, Spring Boot 3.5, Security + JWT, JPA/Hibernate |
-| Frontend | React 18, Vite, Tailwind, React Router, Axios, PWA |
-| Base de datos | MySQL 8 |
-| IA / OCR | Google Gemini, OCR.Space |
-
-```
-Controller → Service → Repository → Entity
-                ↕
-             Mapper ↔ DTO
-```
-
-**Módulos:** Auth, Categorías, Transacciones, Perfil, Gastos fijos, Límites, Objetivos, Notificaciones, Importación/OCR, Recomendaciones, Grupos, Calendario, Salud financiera.
-
----
-
-## Comandos útiles
-
-```powershell
-# Backend
-cd backend
-.\mvnw.cmd clean test
-.\mvnw.cmd spring-boot:run
-
-# Frontend
-cd frontend
-npm run dev
-npm run build
-npm run lint
-```
-
----
-
-## Demo en celular: Vercel + PC + ngrok
-
-```
-Celular → https://monargent-frontend.vercel.app  (PWA en Vercel)
-       → https://TU-DOMINIO.ngrok-free.dev/api/v1  (API en tu PC)
-       → MySQL en localhost
-```
-
-ngrok expone **solo el backend**. La app se abre desde Vercel.
-
-1. Dominio en [ngrok domains](https://dashboard.ngrok.com/domains) → `scripts/ngrok-backend.yml`
-2. En `backend/.env`: `APP_FRONTEND_URL=https://monargent-frontend.vercel.app` (+ CORS / keys)
-3. En Vercel (Root Directory = `frontend`): `VITE_API_URL=https://TU-DOMINIO.ngrok-free.dev/api/v1`
-4. En la PC:
-
-```powershell
-.\scripts\start-vercel-pc-stack.ps1
-```
-
-Verificar: `https://TU-DOMINIO.ngrok-free.dev/api/v1/health`  
-**La PC tiene que estar encendida** durante la demo.
-
-### Checklist rápido
-
-- [ ] MySQL activo  
-- [ ] `backend/.env` completo + `APP_FRONTEND_URL`  
-- [ ] ngrok en `scripts/ngrok-backend.yml`  
-- [ ] Script de stack corriendo  
-- [ ] `/health` OK por HTTPS  
-- [ ] Vercel con `VITE_API_URL` al ngrok  
-
-Si la PWA muestra versión vieja: borrar ícono, limpiar caché del sitio y reinstalar.
-
-### Pagos en grupos
-
-No hay OAuth ni Checkout Pro de Mercado Pago: se copia el **alias**, se paga afuera, se sube comprobante y el cobrador confirma.
-
----
-
-## Funcionalidades
-
-- Auth (registro, verificación, recuperar contraseña)
-- Dashboard (resumen, gráficos, PDF)
-- Ingresos / gastos (filtros; más reciente arriba)
-- Categorías, objetivos, límites, calendario
-- Escaneo de tickets e importación
-- Recomendaciones (Gemini)
-- Gastos grupales (liquidación, alias MP, comprobantes)
-- Notificaciones, PWA, `/terminos` y `/privacidad`
-
----
-
-## Problemas frecuentes
-
-**MySQL:** servicio activo, `DB_*` en `.env`, base `monargent` creada.
-
-**Puerto 8080 ocupado:**
-
-```powershell
-netstat -ano | findstr :8080
-taskkill /PID <PID> /F
-```
-
-**OTP no llega:** contraseña de aplicación Gmail; si falla el mail, el código sale en la consola del backend (solo local).
-
-**Error de red en el front:** health del backend OK + `Ctrl+Shift+R`.
-
----
-
-## Qué se puede borrar (no es código)
-
-| Qué | Motivo |
-|-----|--------|
-| `backend/target/` | Build Maven (`mvn clean`) |
-| `frontend/dist/`, `frontend/dev-dist/`, `frontend/.vite/` | Build / caché Vite |
-| `backend/uploads/` | Comprobantes subidos en pruebas |
-| `node_modules/` | Se regenera con `npm install` |
-
-**No borrar:** código en `backend/` / `frontend/`, logos en `frontend/public/`, `.env` local, `docs/uso-de-ia.md`.
-
-**Ya limpio del repo (no versionar):** `.idea/`, `.atl/`, backups de logos, `Utils/` (el PDF quedó en `docs/`).
-
----
+Proyecto académico desarrollado para defensa de tesis/TFI. La versión actual incluye las funcionalidades principales, documentación legal base y mejoras de seguridad/validación incorporadas durante las auditorías finales.
 
 ## Licencia
 
-Uso académico y demostración — TFI UTN FRC.
+Uso académico y demostración — UTN FRC.
 
-**Última actualización:** julio 2026
+**Última actualización:** noviembre 2026
