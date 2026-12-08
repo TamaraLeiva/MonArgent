@@ -408,7 +408,7 @@ const TransactionsPage = () => {
             <div className="mt-5 border-t border-[#284567] pt-4">
               <p className="text-xs uppercase tracking-wide text-slate-400 mb-3">{t('tx.existingCategories')}</p>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {getCategoriesForType(effectiveFilterType || newCategoryType).map((category) => (
+                {categoriesForType(effectiveFilterType || newCategoryType).map((category) => (
                   <div key={category.id} className="flex items-center justify-between gap-3 rounded-lg bg-[#0b2034] border border-[#284567] px-3 py-2">
                     <span className="text-sm text-slate-200 truncate">{category.name}</span>
                     <button
@@ -422,7 +422,7 @@ const TransactionsPage = () => {
                     </button>
                   </div>
                 ))}
-                {getCategoriesForType(effectiveFilterType || newCategoryType).length === 0 && (
+                {categoriesForType(effectiveFilterType || newCategoryType).length === 0 && (
                   <p className="text-sm text-slate-500">{t('tx.noCategories')}</p>
                 )}
               </div>
